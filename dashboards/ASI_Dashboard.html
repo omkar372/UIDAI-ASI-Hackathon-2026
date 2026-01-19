@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Aadhaar Stress Index (ASI) Dashboard</title>
+
+  <!-- Latest Plotly.js CDN -->
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#0f1a30;
+      --muted:#94a3b8;
+      --text:#e5e7eb;
+      --border:rgba(148,163,184,.18);
+      --shadow: 0 10px 25px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(99,102,241,.20), transparent 60%),
+                  radial-gradient(1200px 600px at 90% 10%, rgba(16,185,129,.16), transparent 60%),
+                  radial-gradient(1200px 600px at 50% 90%, rgba(236,72,153,.14), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding:22px 18px 8px 18px;
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+    .title{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+    h1{
+      margin:0;
+      font-size:22px;
+      letter-spacing:.2px;
+      line-height:1.2;
+    }
+    .subtitle{
+      margin-top:6px;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    .panel{
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 12px 18px 26px 18px;
+    }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border:1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px;
+    }
+
+    .toolbar{
+      display:grid;
+      grid-template-columns: 1.2fr 1fr 1fr 1fr 1fr;
+      gap:12px;
+      margin-top:14px;
+    }
+
+    .toolbar .card{
+      padding: 14px;
+    }
+
+    .field{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    label{
+      font-size:12px;
+      color:var(--muted);
+    }
+    select, input[type="file"], input[type="range"], input[type="text"]{
+      width:100%;
+      padding:10px 10px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background: rgba(15,26,48,.65);
+      color:var(--text);
+      outline:none;
+    }
+    input[type="file"]{
+      padding:8px;
+    }
+
+    .btn-row{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:flex-end;
+      flex-wrap:wrap;
+      margin-top:8px;
+    }
+    button{
+      cursor:pointer;
+      border:1px solid var(--border);
+      background: rgba(99,102,241,.18);
+      color: var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      font-weight:600;
+      letter-spacing:.2px;
+    }
+    button.secondary{
+      background: rgba(148,163,184,.10);
+    }
+
+    .grid{
+      margin-top:14px;
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap:12px;
+    }
+
+    .kpis{
+      grid-column: 1 / -1;
+      display:grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap:12px;
+    }
+
+    .kpi{
+      padding:14px;
+      border-radius: var(--radius);
+      border:1px solid var(--border);
+      background: rgba(15,26,48,.60);
+      box-shadow: var(--shadow);
+    }
+    .kpi .label{
+      color:var(--muted);
+      font-size:12px;
+      margin-bottom:8px;
+    }
+    .kpi .value{
+      font-size:22px;
+      font-weight:800;
+      letter-spacing:.3px;
+    }
+    .kpi .hint{
+      margin-top:6px;
+      font-size:12px;
+      color: rgba(229,231,235,.75);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .chart{
+      min-height: 360px;
+      height: 100%;
+    }
+
+    #riskDonutCard{ grid-column: 9 / -1; }
+    #stateRiskCard{ grid-column: 1 / 9; }
+
+    #scatterCard{ grid-column: 1 / 7; }
+    #driversCard{ grid-column: 7 / -1; }
+
+    #tableCard{ grid-column: 1 / -1; }
+
+    .note{
+      color:var(--muted);
+      font-size:12px;
+      margin-top:8px;
+    }
+
+    .status{
+      margin-top:10px;
+      font-size:13px;
+      color: rgba(229,231,235,.85);
+    }
+
+    @media (max-width: 1100px){
+      .toolbar{ grid-template-columns: 1fr 1fr; }
+      .kpis{ grid-template-columns: 1fr 1fr; }
+      #stateRiskCard{ grid-column: 1 / -1; }
+      #riskDonutCard{ grid-column: 1 / -1; }
+      #scatterCard{ grid-column: 1 / -1; }
+      #driversCard{ grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="title">
+      <div>
+        <h1>UIDAI Aadhaar Stress Index (ASI) — Interactive Dashboard</h1>
+        <div class="subtitle">Upload your ASI JSON file → explore risk, drivers, and district rankings.</div>
+      </div>
+      <div class="btn-row">
+        <button class="secondary" id="loadSampleBtn" title="Loads a tiny demo dataset">Load Sample</button>
+        <button id="exportPngBtn" title="Export the dashboard as images (opens downloads)">Export Charts</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="panel">
+
+    <!-- Controls -->
+    <div class="toolbar">
+      <div class="card">
+        <div class="field">
+          <label>Upload ASI JSON</label>
+          <input id="fileInput" type="file" accept=".json,application/json" />
+          <div class="note">Expected: array of objects with keys like state, district, ASI, risk_level, enrolment_stress, biometric_updates, demographic_updates.</div>
+        </div>
+        <div class="status" id="statusText">No file loaded yet.</div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label>State</label>
+          <select id="stateSelect">
+            <option value="__ALL__">All States</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label>Risk Level</label>
+          <select id="riskSelect">
+            <option value="__ALL__">All</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label>Search District</label>
+          <input id="districtSearch" type="text" placeholder="Type e.g. Pune" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label>ASI Threshold (Min)</label>
+          <input id="asiMin" type="range" min="0" max="1" step="0.01" value="0" />
+          <div class="note">Min ASI: <span id="asiMinValue">0.00</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid">
+      <div class="kpis">
+        <div class="kpi">
+          <div class="label">Total Districts (Filtered)</div>
+          <div class="value" id="kpiTotal">—</div>
+          <div class="hint" id="kpiTotalHint">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Average ASI</div>
+          <div class="value" id="kpiAvgAsi">—</div>
+          <div class="hint">Mean stress score (0–1)</div>
+        </div>
+        <div class="kpi">
+          <div class="label">High Risk Districts</div>
+          <div class="value" id="kpiHigh">—</div>
+          <div class="hint">risk_level = High</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Max ASI District</div>
+          <div class="value" id="kpiMaxAsi">—</div>
+          <div class="hint" id="kpiMaxAsiHint">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Avg Enrolment Stress</div>
+          <div class="value" id="kpiAvgEnrollStress">—</div>
+          <div class="hint">Higher = more enrolment shortage stress</div>
+        </div>
+      </div>
+
+      <!-- Row 1 -->
+      <div class="card" id="stateRiskCard">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800; font-size:14px;">State-wise Risk Distribution</div>
+            <div class="note">Counts of districts by risk level (filtered view).</div>
+          </div>
+          <div class="note" id="stateRiskNote"></div>
+        </div>
+        <div id="stateRiskChart" class="chart"></div>
+      </div>
+
+      <div class="card" id="riskDonutCard">
+        <div style="font-weight:800; font-size:14px;">Risk Level Share</div>
+        <div class="note">Overall distribution of districts by risk category.</div>
+        <div id="riskDonutChart" class="chart"></div>
+      </div>
+
+      <!-- Row 2 -->
+      <div class="card" id="scatterCard">
+        <div style="font-weight:800; font-size:14px;">Pattern Explorer: ASI vs Enrolment Stress</div>
+        <div class="note">Bubble size = biometric_updates, color = risk_level.</div>
+        <div id="scatterChart" class="chart"></div>
+      </div>
+
+      <div class="card" id="driversCard">
+        <div style="font-weight:800; font-size:14px;">Average Driver Comparison</div>
+        <div class="note">Mean of key drivers across filtered districts.</div>
+        <div id="driversChart" class="chart"></div>
+      </div>
+
+      <!-- Table -->
+      <div class="card" id="tableCard">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800; font-size:14px;">District Ranking Table</div>
+            <div class="note">Sorted by ASI (highest first). Click column headers to sort.</div>
+          </div>
+          <div class="note">Tip: Use filters above to drill down.</div>
+        </div>
+        <div id="rankingTable" class="chart" style="min-height:420px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // -----------------------------
+    // Global State
+    // -----------------------------
+    let RAW = [];
+    let FILTERED = [];
+
+    const els = {
+      fileInput: document.getElementById("fileInput"),
+      statusText: document.getElementById("statusText"),
+      stateSelect: document.getElementById("stateSelect"),
+      riskSelect: document.getElementById("riskSelect"),
+      districtSearch: document.getElementById("districtSearch"),
+      asiMin: document.getElementById("asiMin"),
+      asiMinValue: document.getElementById("asiMinValue"),
+      loadSampleBtn: document.getElementById("loadSampleBtn"),
+      exportPngBtn: document.getElementById("exportPngBtn"),
+
+      // KPIs
+      kpiTotal: document.getElementById("kpiTotal"),
+      kpiTotalHint: document.getElementById("kpiTotalHint"),
+      kpiAvgAsi: document.getElementById("kpiAvgAsi"),
+      kpiHigh: document.getElementById("kpiHigh"),
+      kpiMaxAsi: document.getElementById("kpiMaxAsi"),
+      kpiMaxAsiHint: document.getElementById("kpiMaxAsiHint"),
+      kpiAvgEnrollStress: document.getElementById("kpiAvgEnrollStress"),
+
+      // Notes
+      stateRiskNote: document.getElementById("stateRiskNote")
+    };
+
+    // -----------------------------
+    // Helpers
+    // -----------------------------
+    function safeNumber(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function normalizeRisk(r) {
+      if (!r) return "Unknown";
+      const s = String(r).trim().toLowerCase();
+      if (s === "high") return "High";
+      if (s === "medium") return "Medium";
+      if (s === "low") return "Low";
+      return "Unknown";
+    }
+
+    function fmt2(n) {
+      if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+      return n.toFixed(2);
+    }
+
+    function mean(arr) {
+      const vals = arr.filter(v => Number.isFinite(v));
+      if (!vals.length) return null;
+      return vals.reduce((a,b)=>a+b,0) / vals.length;
+    }
+
+    function countBy(arr, keyFn) {
+      const m = new Map();
+      for (const x of arr) {
+        const k = keyFn(x);
+        m.set(k, (m.get(k) || 0) + 1);
+      }
+      return m;
+    }
+
+    function uniqueSorted(arr) {
+      return Array.from(new Set(arr)).sort((a,b)=> String(a).localeCompare(String(b)));
+    }
+
+    function parseAndClean(data) {
+      if (!Array.isArray(data)) {
+        throw new Error("JSON must be an array of objects.");
+      }
+
+      const cleaned = data.map((d, idx) => {
+        const state = (d.state ?? d.State ?? "").toString().trim();
+        const district = (d.district ?? d.District ?? "").toString().trim();
+
+        // accept multiple possible key spellings
+        const enrolment = safeNumber(d.enrolment ?? d.Enrolment);
+        const demographic_updates = safeNumber(d.demographic_updates ?? d.demographic ?? d.demo_updates ?? d.DemographicUpdates);
+        const biometric_updates = safeNumber(d.biometric_updates ?? d.biometric ?? d.bio_updates ?? d.BiometricUpdates);
+        const enrolment_stress = safeNumber(d.enrolment_stress ?? d.enrollment_stress ?? d.EnrolmentStress);
+
+        const ASI = safeNumber(d.ASI ?? d.asi ?? d.AadhaarStressIndex);
+        const risk_level = normalizeRisk(d.risk_level ?? d.risk ?? d.RiskLevel);
+
+        return {
+          __idx: idx,
+          state: state || "Unknown",
+          district: district || "Unknown",
+          enrolment,
+          demographic_updates,
+          biometric_updates,
+          enrolment_stress,
+          ASI,
+          risk_level
+        };
+      });
+
+      // Remove rows without ASI (dashboard needs ASI)
+      const filtered = cleaned.filter(d => d.ASI !== null);
+
+      if (!filtered.length) {
+        throw new Error("No valid rows found with numeric ASI.");
+      }
+      return filtered;
+    }
+
+    function applyFilters() {
+      const state = els.stateSelect.value;
+      const risk = els.riskSelect.value;
+      const q = els.districtSearch.value.trim().toLowerCase();
+      const minAsi = Number(els.asiMin.value);
+
+      FILTERED = RAW.filter(d => {
+        if (state !== "__ALL__" && d.state !== state) return false;
+        if (risk !== "__ALL__" && d.risk_level !== risk) return false;
+        if (q && !(`${d.district}`.toLowerCase().includes(q))) return false;
+        if (Number.isFinite(d.ASI) && d.ASI < minAsi) return false;
+        return true;
+      });
+    }
+
+    function updateStateDropdown() {
+      const states = uniqueSorted(RAW.map(d => d.state));
+      // preserve selection if possible
+      const current = els.stateSelect.value;
+
+      els.stateSelect.innerHTML = `<option value="__ALL__">All States</option>`;
+      for (const s of states) {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        els.stateSelect.appendChild(opt);
+      }
+
+      if (states.includes(current)) els.stateSelect.value = current;
+      else els.stateSelect.value = "__ALL__";
+    }
+
+    // -----------------------------
+    // KPIs
+    // -----------------------------
+    function renderKPIs() {
+      const total = FILTERED.length;
+      els.kpiTotal.textContent = total.toLocaleString();
+
+      const stateSel = els.stateSelect.value === "__ALL__" ? "All States" : els.stateSelect.value;
+      const riskSel = els.riskSelect.value === "__ALL__" ? "All Risk Levels" : els.riskSelect.value;
+      els.kpiTotalHint.textContent = `${stateSel} • ${riskSel}`;
+
+      const avgAsi = mean(FILTERED.map(d => d.ASI));
+      els.kpiAvgAsi.textContent = avgAsi === null ? "—" : avgAsi.toFixed(3);
+
+      const highCount = FILTERED.filter(d => d.risk_level === "High").length;
+      els.kpiHigh.textContent = highCount.toLocaleString();
+
+      // max ASI
+      let maxRow = null;
+      for (const d of FILTERED) {
+        if (d.ASI === null) continue;
+        if (!maxRow || d.ASI > maxRow.ASI) maxRow = d;
+      }
+      els.kpiMaxAsi.textContent = maxRow ? maxRow.ASI.toFixed(3) : "—";
+      els.kpiMaxAsiHint.textContent = maxRow ? `${maxRow.state} • ${maxRow.district}` : "—";
+
+      const avgEnrollStress = mean(FILTERED.map(d => d.enrolment_stress));
+      els.kpiAvgEnrollStress.textContent = avgEnrollStress === null ? "—" : avgEnrollStress.toFixed(3);
+    }
+
+    // -----------------------------
+    // Charts
+    // -----------------------------
+    function renderRiskDonut() {
+      const counts = countBy(FILTERED, d => d.risk_level);
+
+      const labels = ["High", "Medium", "Low", "Unknown"].filter(l => counts.has(l));
+      const values = labels.map(l => counts.get(l));
+
+      const trace = {
+        type: "pie",
+        labels,
+        values,
+        hole: 0.58,
+        textinfo: "label+percent",
+        hovertemplate: "<b>%{label}</b><br>Districts: %{value}<extra></extra>"
+      };
+
+      const layout = {
+        margin: {l: 10, r: 10, t: 10, b: 10},
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        showlegend: false,
+        font: {color: "#e5e7eb"}
+      };
+
+      Plotly.newPlot("riskDonutChart", [trace], layout, {displayModeBar: false, responsive: true});
+    }
+
+    function renderStateRiskStacked() {
+      // state-wise counts by risk
+      const byState = new Map();
+      for (const d of FILTERED) {
+        if (!byState.has(d.state)) {
+          byState.set(d.state, {High:0, Medium:0, Low:0, Unknown:0});
+        }
+        byState.get(d.state)[d.risk_level] = (byState.get(d.state)[d.risk_level] || 0) + 1;
+      }
+
+      // sort states by High desc, then ASI avg desc
+      const states = Array.from(byState.keys());
+      states.sort((a,b)=>{
+        const ah = byState.get(a).High || 0;
+        const bh = byState.get(b).High || 0;
+        if (bh !== ah) return bh - ah;
+
+        const avgA = mean(FILTERED.filter(x=>x.state===a).map(x=>x.ASI)) ?? 0;
+        const avgB = mean(FILTERED.filter(x=>x.state===b).map(x=>x.ASI)) ?? 0;
+        return avgB - avgA;
+      });
+
+      const riskOrder = ["High","Medium","Low","Unknown"];
+      const traces = riskOrder.map(r => ({
+        type: "bar",
+        name: r,
+        x: states,
+        y: states.map(s => byState.get(s)[r] || 0),
+        hovertemplate: `<b>${r}</b><br>State: %{x}<br>Districts: %{y}<extra></extra>`
+      }));
+
+      const layout = {
+        barmode: "stack",
+        margin: {l: 50, r: 10, t: 10, b: 80},
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: {color: "#e5e7eb"},
+        xaxis: {tickangle: -30, automargin: true},
+        yaxis: {title: "District Count", gridcolor: "rgba(148,163,184,.12)"},
+        legend: {orientation: "h", y: 1.15}
+      };
+
+      els.stateRiskNote.textContent = `${states.length} states shown`;
+      Plotly.newPlot("stateRiskChart", traces, layout, {displayModeBar: false, responsive: true});
+    }
+
+    function renderScatter() {
+      // bubble: x=enrolment_stress, y=ASI, size=biometric_updates, color=risk_level
+      const groups = ["High","Medium","Low","Unknown"];
+      const traces = [];
+
+      for (const g of groups) {
+        const rows = FILTERED.filter(d => d.risk_level === g && d.enrolment_stress !== null && d.ASI !== null);
+
+        if (!rows.length) continue;
+
+        const x = rows.map(d => d.enrolment_stress);
+        const y = rows.map(d => d.ASI);
+
+        // marker sizes (normalize)
+        const sizesRaw = rows.map(d => d.biometric_updates ?? 0.1);
+        const maxSize = Math.max(...sizesRaw, 0.0001);
+        const sizes = sizesRaw.map(v => 10 + 35 * (v / maxSize));
+
+        const text = rows.map(d => `${d.state} • ${d.district}`);
+
+        traces.push({
+          type: "scatter",
+          mode: "markers",
+          name: g,
+          x, y,
+          text,
+          marker: { size: sizes, opacity: 0.85 },
+          hovertemplate:
+            "<b>%{text}</b><br>" +
+            "Enrolment Stress: %{x:.3f}<br>" +
+            "ASI: %{y:.3f}<extra></extra>"
+        });
+      }
+
+      const layout = {
+        margin: {l: 55, r: 10, t: 10, b: 55},
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: {color: "#e5e7eb"},
+        xaxis: {title: "Enrolment Stress (0–1)", gridcolor: "rgba(148,163,184,.12)"},
+        yaxis: {title: "ASI (0–1)", gridcolor: "rgba(148,163,184,.12)"},
+        legend: {orientation: "h", y: 1.12}
+      };
+
+      Plotly.newPlot("scatterChart", traces, layout, {displayModeBar: false, responsive: true});
+    }
+
+    function renderDriversBar() {
+      // avg of drivers
+      const avgEnrollStress = mean(FILTERED.map(d => d.enrolment_stress));
+      const avgBio = mean(FILTERED.map(d => d.biometric_updates));
+      const avgDemo = mean(FILTERED.map(d => d.demographic_updates));
+
+      const labels = ["Enrolment Stress", "Biometric Updates", "Demographic Updates"];
+      const values = [avgEnrollStress, avgBio, avgDemo].map(v => v ?? 0);
+
+      const trace = {
+        type: "bar",
+        x: labels,
+        y: values,
+        hovertemplate: "%{x}<br>Avg: %{y:.3f}<extra></extra>"
+      };
+
+      const layout = {
+        margin: {l: 55, r: 10, t: 10, b: 65},
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: {color: "#e5e7eb"},
+        yaxis: {title: "Average (0–1)", gridcolor: "rgba(148,163,184,.12)"},
+        xaxis: {tickangle: -15}
+      };
+
+      Plotly.newPlot("driversChart", [trace], layout, {displayModeBar: false, responsive: true});
+    }
+
+    function renderRankingTable() {
+      const rows = [...FILTERED].sort((a,b) => (b.ASI ?? -Infinity) - (a.ASI ?? -Infinity));
+
+      const states = rows.map(d => d.state);
+      const districts = rows.map(d => d.district);
+      const risk = rows.map(d => d.risk_level);
+      const asi = rows.map(d => d.ASI);
+      const enrollStress = rows.map(d => d.enrolment_stress);
+      const bio = rows.map(d => d.biometric_updates);
+      const demo = rows.map(d => d.demographic_updates);
+
+      const table = {
+        type: "table",
+        header: {
+          values: ["State","District","Risk","ASI","Enrolment Stress","Biometric Updates","Demographic Updates"],
+          align: "left",
+          font: {size: 12, color: "#e5e7eb"},
+          fill: {color: "rgba(15,26,48,.85)"},
+          line: {color: "rgba(148,163,184,.18)"}
+        },
+        cells: {
+          values: [
+            states,
+            districts,
+            risk,
+            asi.map(v => v === null ? "—" : v.toFixed(3)),
+            enrollStress.map(v => v === null ? "—" : v.toFixed(3)),
+            bio.map(v => v === null ? "—" : v.toFixed(3)),
+            demo.map(v => v === null ? "—" : v.toFixed(3))
+          ],
+          align: "left",
+          font: {size: 12, color: "#e5e7eb"},
+          fill: {color: "rgba(0,0,0,0)"},
+          line: {color: "rgba(148,163,184,.12)"},
+          height: 26
+        }
+      };
+
+      const layout = {
+        margin: {l: 10, r: 10, t: 10, b: 10},
+        paper_bgcolor: "rgba(0,0,0,0)",
+        font: {color: "#e5e7eb"}
+      };
+
+      Plotly.newPlot("rankingTable", [table], layout, {displayModeBar: false, responsive: true});
+    }
+
+    // -----------------------------
+    // Render All
+    // -----------------------------
+    function renderAll() {
+      applyFilters();
+      renderKPIs();
+
+      // Handle empty filtered results gracefully
+      if (!FILTERED.length) {
+        els.statusText.textContent = "No rows match the current filters.";
+        // Clear charts
+        Plotly.purge("stateRiskChart");
+        Plotly.purge("riskDonutChart");
+        Plotly.purge("scatterChart");
+        Plotly.purge("driversChart");
+        Plotly.purge("rankingTable");
+        return;
+      }
+
+      els.statusText.textContent = `Loaded ${RAW.length.toLocaleString()} rows • Showing ${FILTERED.length.toLocaleString()} after filters`;
+      renderStateRiskStacked();
+      renderRiskDonut();
+      renderScatter();
+      renderDriversBar();
+      renderRankingTable();
+    }
+
+    // -----------------------------
+    // File Upload
+    // -----------------------------
+    els.fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      try {
+        els.statusText.textContent = "Reading file...";
+        const text = await file.text();
+        const json = JSON.parse(text);
+
+        RAW = parseAndClean(json);
+        updateStateDropdown();
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        els.statusText.textContent = `Error: ${err.message}`;
+        alert("Failed to load JSON. Please check the file format.\n\n" + err.message);
+      }
+    });
+
+    // -----------------------------
+    // Filters Events
+    // -----------------------------
+    els.stateSelect.addEventListener("change", renderAll);
+    els.riskSelect.addEventListener("change", renderAll);
+    els.districtSearch.addEventListener("input", () => {
+      // small debounce
+      clearTimeout(window.__searchTimer);
+      window.__searchTimer = setTimeout(renderAll, 150);
+    });
+
+    els.asiMin.addEventListener("input", () => {
+      els.asiMinValue.textContent = Number(els.asiMin.value).toFixed(2);
+      renderAll();
+    });
+
+    // -----------------------------
+    // Sample Data (for testing)
+    // -----------------------------
+    const SAMPLE = [
+      {"state":"Maharashtra","district":"Pune","enrolment":0.7270,"demographic_updates":0.9804,"biometric_updates":1.0000,"enrolment_stress":0.2730,"ASI":0.7033,"risk_level":"High"},
+      {"state":"Maharashtra","district":"Nashik","enrolment":0.5120,"demographic_updates":0.5502,"biometric_updates":0.9519,"enrolment_stress":0.4880,"ASI":0.6458,"risk_level":"High"},
+      {"state":"Maharashtra","district":"Solapur","enrolment":0.2814,"demographic_updates":0.5937,"biometric_updates":0.5522,"enrolment_stress":0.7186,"ASI":0.6312,"risk_level":"High"},
+      {"state":"Delhi","district":"North West Delhi","enrolment":0.3672,"demographic_updates":0.7020,"biometric_updates":0.5370,"enrolment_stress":0.6328,"ASI":0.6248,"risk_level":"High"},
+      {"state":"Delhi","district":"New Delhi","enrolment":0.7810,"demographic_updates":0.3400,"biometric_updates":0.2200,"enrolment_stress":0.2190,"ASI":0.3200,"risk_level":"Low"},
+      {"state":"Telangana","district":"Hyderabad","enrolment":0.6200,"demographic_updates":0.7100,"biometric_updates":0.6800,"enrolment_stress":0.3800,"ASI":0.5600,"risk_level":"Medium"},
+      {"state":"Telangana","district":"Warangal","enrolment":0.4800,"demographic_updates":0.5200,"biometric_updates":0.4600,"enrolment_stress":0.5200,"ASI":0.5800,"risk_level":"Medium"},
+      {"state":"Gujarat","district":"Ahmedabad","enrolment":0.8300,"demographic_updates":0.2600,"biometric_updates":0.3000,"enrolment_stress":0.1700,"ASI":0.2800,"risk_level":"Low"}
+    ];
+
+    els.loadSampleBtn.addEventListener("click", () => {
+      try {
+        RAW = parseAndClean(SAMPLE);
+        updateStateDropdown();
+        els.statusText.textContent = "Loaded sample dataset.";
+        renderAll();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    // -----------------------------
+    // Export Charts
+    // -----------------------------
+    els.exportPngBtn.addEventListener("click", async () => {
+      const ids = ["stateRiskChart","riskDonutChart","scatterChart","driversChart"];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el || !el.data) continue;
+        try {
+          await Plotly.downloadImage(el, {format:"png", filename:`ASI_${id}`});
+        } catch (e) {
+          console.warn("Export failed for", id, e);
+        }
+      }
+      alert("Export attempted for charts. (Some browsers may block multiple downloads.)");
+    });
+
+    // Initial UI values
+    els.asiMinValue.textContent = Number(els.asiMin.value).toFixed(2);
+
+    // Initial render with empty state
+    (function initEmpty(){
+      els.statusText.textContent = "Upload your ASI JSON file to generate the dashboard.";
+    })();
+  </script>
+</body>
+</html>
